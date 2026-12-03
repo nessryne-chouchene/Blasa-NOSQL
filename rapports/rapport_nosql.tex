@@ -122,7 +122,7 @@ La question pos\'ee par ce rapport est la suivante :
 \end{itemize}
 
 \subsection{P\'erim\`etre}
-L'application couvre toute la Tunisie (22 villes connues, de Bizerte \`a Tataouine). Les donn\'ees de d\'emonstration comportent 4 utilisateurs et 8 trajets. Le projet est un prototype \'etudiant : il n'y a pas d'authentification ni de paiement en ligne.
+L'application couvre toute la Tunisie (22 villes connues, de Bizerte \`a Tataouine). Les donn\'ees de d\'emonstration comportent 5 utilisateurs et 8 trajets. Le projet est un prototype \'etudiant : la connexion (jeton JWT, d\'ecrite dans le rapport Services Web) est simple et il n'y a pas de paiement en ligne.
 
 \subsection{Lien avec le module Services Web}
 Le m\^eme projet valide deux modules. Ce rapport traite la \textbf{couche donn\'ees} (Redis). Une \textbf{API REST} en Java (Jersey), d\'ecrite dans un autre rapport, expose ces donn\'ees \`a une interface web. Le flux complet est le suivant :
@@ -249,7 +249,7 @@ Nous nommons les cl\'es selon la convention \cle{entite:identifiant[:sous-ensemb
 \textbf{Cl\'e} & \textbf{Type} & \textbf{Contenu} & \textbf{TTL}\\
 \midrule
 \cle{seq:user}, \cle{seq:ride} & cha\^ine & Dernier identifiant attribu\'e & non\\
-\cle{user:{id}} & HASH & \texttt{name}, \texttt{email}, \texttt{city}, \texttt{ratingSum}, \texttt{ratingCount} & non\\
+\cle{user:{id}} & HASH & \texttt{name}, \texttt{email}, \texttt{city}, \texttt{ratingSum}, \texttt{ratingCount}, \texttt{role}, \texttt{pwHash} & non\\
 \cle{ride:{id}} & HASH & \texttt{driverId}, \texttt{origin}, \texttt{destination}, \texttt{departureAt}, \texttt{seats}, \texttt{seatsLeft}, \texttt{price}, \texttt{status} & oui, au d\'epart\\
 \cle{ride:{id}:passengers} & SET & Identifiants des passagers & oui, au d\'epart\\
 \cle{rides:geo} & GEO & Position de d\'epart de chaque trajet & non\\
@@ -297,7 +297,7 @@ Redis n'a pas d'index secondaires automatiques. Nous les construisons nous-m\^em
 \texttt{GEOADD} enregistre la position de d\'epart du trajet (la longitude vient en premier). \texttt{GEOSEARCH} renvoie les membres dans un rayon, tri\'es par distance. En interne, un \texttt{GEO} est un \texttt{ZSET} dont le score est un code g\'eographique : \texttt{ZRANGE rides:geo 0 -1} liste donc tous les trajets.
 
 \paragraph{Notes : d\'enormalisation.}
-Nous ne gardons pas la liste des notes mais seulement \texttt{ratingSum} et \texttt{ratingCount}. La moyenne est \texttt{ratingSum / ratingCount}, mise \`a jour en temps constant. En contrepartie, nous perdons l'historique des notes et l'identit\'e de ceux qui les ont donn\'ees. Le score du \texttt{ZSET} \cle{leaderboard:drivers} est cette moyenne.
+Nous ne gardons pas la liste des notes mais seulement \texttt{ratingSum} et \texttt{ratingCount}. La moyenne est \texttt{ratingSum / ratingCount}, mise \`a jour en temps constant. Le \texttt{HASH} utilisateur contient aussi le r\^ole (\texttt{PASSENGER} ou \texttt{DRIVER}) et le champ \texttt{pwHash} : le mot de passe n'est jamais stock\'e, seulement son hachage PBKDF2. En contrepartie de la d\'enormalisation, nous perdons l'historique des notes et l'identit\'e de ceux qui les ont donn\'ees. Le score du \texttt{ZSET} \cle{leaderboard:drivers} est cette moyenne.
 
 \paragraph{Dates.}
 Les dates sont enregistr\'ees en secondes depuis 1970 (\texttt{departureAt}). C'est le format attendu par \texttt{EXPIREAT}.
@@ -313,6 +313,7 @@ Les dates sont enregistr\'ees en secondes depuis 1970 (\texttt{departureAt}). C'
 2 & Ahmed & sfax & 9 & 2 & 4,50\\
 3 & Meriem & sousse & 4 & 1 & 4,00\\
 4 & Yassine & tunis & 0 & 0 & ---\\
+5 & Nour & sfax & 0 & 0 & ---\\
 \bottomrule
 \end{tabular}
 
@@ -328,11 +329,11 @@ Les dates sont enregistr\'ees en secondes depuis 1970 (\texttt{departureAt}). C'
 4 & 2 & tunis & sfax & OPEN & 2/2 & 15\\
 5 & 3 & sfax & tunis & OPEN & 3/3 & 12\\
 6 & 1 & gabes & sfax & OPEN & 3/3 & 9\\
-7 & 4 & tunis & bizerte & OPEN & 2/2 & 5\\
+7 & 3 & tunis & bizerte & OPEN & 2/2 & 5\\
 8 & 2 & monastir & tunis & OPEN & 3/4 & 9\\
 \bottomrule
 \end{tabular}
-\caption{Jeu de donn\'ees de d\'emonstration (le trajet 1 a d\'ej\`a le passager 4, le trajet 8 le passager 3). Les dates de d\'epart sont g\'en\'er\'ees \`a chaque chargement, entre 20 et 50 heures dans le futur.}
+\caption{Jeu de donn\'ees de d\'emonstration (le trajet 1 a d\'ej\`a le passager 4, le trajet 8 le passager 4). Les utilisateurs 1 \`a 3 sont conducteurs, 4 et 5 passagers. Les dates de d\'epart sont g\'en\'er\'ees \`a chaque chargement, entre 20 et 50 heures dans le futur.}
 \end{table}
 
 % =============================== 5. REQUETES ==========================
@@ -391,10 +392,10 @@ R\'esultat : le conducteur 1 (4,67), le 2 (4,5) puis le 3 (4).
 \paragraph{5. R\'eserver une place.}
 \begin{lstlisting}
 HINCRBY ride:1 seatsLeft -1
-SADD ride:1:passengers 3
+SADD ride:1:passengers 5
 SMEMBERS ride:1:passengers
 \end{lstlisting}
-Les places restantes passent de 2 \`a 1 et la liste des passagers contient maintenant les passagers 3 et 4.
+Les places restantes passent de 2 \`a 1 et la liste des passagers contient maintenant les passagers 4 et 5.
 
 \paragraph{6. Dur\'ee de vie du trajet.}
 \begin{lstlisting}
@@ -556,12 +557,13 @@ Nous avons aussi identifi\'e les contreparties de ce choix : donn\'ees en m\'emo
 \section{Script de donn\'ees d'exemple (extrait)}
 \begin{lstlisting}
 FLUSHDB
-SET seq:user 4
+SET seq:user 5
 SET seq:ride 8
-HSET user:1 name "Sarra" email "sarra@mail.tn" city sfax ratingSum 14 ratingCount 3
-HSET user:2 name "Ahmed" email "ahmed@mail.tn" city sfax ratingSum 9 ratingCount 2
-HSET user:3 name "Meriem" email "meriem@mail.tn" city sousse ratingSum 4 ratingCount 1
-HSET user:4 name "Yassine" email "yassine@mail.tn" city tunis ratingSum 0 ratingCount 0
+HSET user:1 name "Sarra" email "sarra@mail.tn" city sfax ratingSum 14 ratingCount 3 role DRIVER pwHash "pbkdf2$..."
+HSET user:2 name "Ahmed" email "ahmed@mail.tn" city sfax ratingSum 9 ratingCount 2 role DRIVER pwHash "pbkdf2$..."
+HSET user:3 name "Meriem" email "meriem@mail.tn" city sousse ratingSum 4 ratingCount 1 role DRIVER pwHash "pbkdf2$..."
+HSET user:4 name "Yassine" email "yassine@mail.tn" city tunis ratingSum 0 ratingCount 0 role PASSENGER pwHash "pbkdf2$..."
+HSET user:5 name "Nour" email "nour@mail.tn" city sfax ratingSum 0 ratingCount 0 role PASSENGER pwHash "pbkdf2$..."
 HSET ride:1 driverId 1 origin sfax destination tunis departureAt 1795363200 seats 3 seatsLeft 2 price 15 status OPEN
 HSET ride:2 driverId 2 origin sfax destination sousse departureAt 1795366800 seats 4 seatsLeft 4 price 8 status OPEN
 ...
