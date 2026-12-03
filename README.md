@@ -30,7 +30,7 @@ avec une structure native, sans jointure.
 | Clé | Type | Contenu |
 |---|---|---|
 | `seq:user`, `seq:ride` | chaîne | dernier identifiant attribué (`INCR`) |
-| `user:{id}` | HASH | `name`, `email`, `city`, `ratingSum`, `ratingCount` |
+| `user:{id}` | HASH | `name`, `email`, `city`, `ratingSum`, `ratingCount`, `role` (passager ou conducteur), `pwHash` (mot de passe haché) |
 | `ride:{id}` | HASH | `driverId`, `origin`, `destination`, `departureAt`, `seats`, `seatsLeft`, `price`, `status` (TTL au départ) |
 | `ride:{id}:passengers` | SET | identifiants des passagers (TTL au départ) |
 | `rides:geo` | GEO | position de départ de chaque trajet |

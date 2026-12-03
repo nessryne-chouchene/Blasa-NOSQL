@@ -8,7 +8,7 @@ ECHO "4) Top conducteurs (ZSET)"
 ZREVRANGE leaderboard:drivers 0 2 WITHSCORES
 ECHO "5) Reserver une place : on retire 1 place (HINCRBY est atomique)"
 HINCRBY ride:1 seatsLeft -1
-SADD ride:1:passengers 3
+SADD ride:1:passengers 5
 SMEMBERS ride:1:passengers
 ECHO "6) Combien de secondes avant que ride:1 disparaisse ? (TTL)"
 TTL ride:1
