@@ -409,7 +409,17 @@ HINCRBY stats:summary bookings 1
 HGETALL stats:summary
 \end{lstlisting}
 
-\capture{redis-cli-geosearch}{Recherche autour de Sfax dans \texttt{redis-cli} (\texttt{GEOSEARCH}).}
+\paragraph{Sorties obtenues.} Voici la sortie r\'eelle de \texttt{redis-cli} pour les requ\^etes 2 et 3 :
+\begin{lstlisting}
+> GEOSEARCH rides:geo FROMLONLAT 10.76 34.74 BYRADIUS 50 km ASC WITHDIST
+ride:1   0.0668
+ride:5   0.7199
+ride:2   0.7199
+
+> SINTER rides:from:sfax rides:to:tunis
+ride:1
+ride:5
+\end{lstlisting}
 
 \subsection{Complexit\'e des op\'erations}
 \begin{table}[htbp]\centering
@@ -531,7 +541,7 @@ L'API Java utilise la biblioth\`eque \textbf{Jedis}. Une classe de connexion g\`
 
 Pour la d\'emonstration, l'interface web poss\`ede un mode technique qui affiche le contenu r\'eel de Redis (cl\'e, type, TTL, valeur) apr\`es chaque action, en parcourant les cl\'es avec \texttt{SCAN}.
 
-\capture{ui-mode-technique}{Mode technique de l'interface : contenu de Redis apr\`es une r\'eservation.}
+\capture{ui-mode-technique}{Mode technique : requ\^ete, r\'eponse et \'ev\'enement Pub/Sub apr\`es une r\'eservation.}
 
 % =============================== 8. LIMITES ===========================
 \section{Limites et perspectives}\label{sec:limites}
